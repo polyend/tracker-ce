@@ -88,6 +88,7 @@ const strItemTypeListText setupRecQuantization{ &mtConfig.general.recOptions, 4,
 const strItemTypeListText setupRecThreshold{ &mtConfig.general.recThreshold, recThreshold_count, recThresholdTexts };
 const strItemTypeListText setupHexMode{ &mtConfig.general.numberingMode, std::size(numberingModeTexts), numberingModeTexts };
 const strItemTypeListText setupPadPreviewInPatternEdit{ &mtConfig.general.padPreviewInPatternEdit, 3, padPreviewInPatternEditTexts };
+const strItemTypeListText setupPadIndicator{ &mtConfig.general.padIndicator, 2, onOffStateTexts };
 const strItemTypeListText setupPatternArrangement{ &mtConfig.general.patternArrangement, 3, patternArrangementTexts };
 const strItemTypeListText setupPatternInfo{ &mtConfig.general.patternInfo, 3, patternInfoTexts };
 const strItemTypeListText setupNoteDisplayMode{ &mtConfig.general.noteDisplayMode, std::size(noteDisplayModeTexts), noteDisplayModeTexts };
@@ -127,6 +128,11 @@ cMenuItem melPadPreview(menuGeneral,
                         padsPrevDesc,
                         menuTypeItemListText,
                         &setupPadPreviewInPatternEdit);
+cMenuItem melPadIndicator(menuGeneral,
+                          "Pad indicator",
+                          padIndicatorDesc,
+                          menuTypeItemListText,
+                          &setupPadIndicator);
 #endif
 cMenuItem melRecQuantization(menuGeneral,
                              "Recording options",
