@@ -1100,6 +1100,7 @@ struct strMtConfig
         uint8_t slaveClockComp;
         uint8_t programChangeInMode;
         uint8_t programChangeInChannel;
+        uint8_t snapToScale;
     } midi;
 
     struct strGlobalValues
