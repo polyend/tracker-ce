@@ -9,6 +9,8 @@ platforms/mk66/build/
 platforms/imx/build-*/
 editor-fx-sdk/build/
 synth-plugin-sdk/build/
+synth-fx-sdk/build/
+master-fx-sdk/build/
 *.axf
 *.elf
 *.lss

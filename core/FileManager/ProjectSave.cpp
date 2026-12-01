@@ -7,7 +7,9 @@
 
 #if FILEMANAGER_HANDLE_SYNTH == 1
 #include "Synth.h"
+#include "fx/SynthFx.h"
 #endif
+#include "masterfx/MasterFx.h"
 
 #include "log.h"
 
@@ -540,7 +542,16 @@ void ProjectSave::saveProjectFinish()
              newFileManager.getCurrentProjectName());
 
     newFileManager.getSynth()->copyWorkspacePatches(cWorkspacePath, destFilePath);
+    synthfx::copySettings(cWorkspacePath, destFilePath);
 #endif
+
+    // the Master FX slots
+    snprintf(destFilePath,
+             pathSize,
+             cProjectsPathFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    masterfx::copySettings(cWorkspacePath, destFilePath);
 
     //-----------------------------------
 

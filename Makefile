@@ -23,7 +23,7 @@ MINI_POSTFIX     ?= $(EDITION_NAME)_$(MINI_VER_MAJOR).$(MINI_VER_MINOR).$(MINI_V
 
 .DEFAULT_GOAL := all
 
-.PHONY: all original plus mini ptfx psyn clean version bump-patch bump-minor
+.PHONY: all original plus mini ptfx ptsfx ptmfx psyn clean version bump-patch bump-minor
 
 all: original plus mini psyn
 
@@ -114,6 +114,34 @@ ptfx:
 		python3 "$(ROOT_DIR)/editor-fx-sdk/ptfx_builder.py" "$$src" -o "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects/$$base.ptfx" --toolchain "$(TOOLCHAIN)"; \
 	done
 
+# Synth FX: the pack, for /System/SynthFX on the card, and the SDK's examples (built, not shipped)
+ptsfx:
+	@mkdir -p "$(ROOT_DIR)/synth-fx-sdk/build/System/SynthFX" "$(ROOT_DIR)/synth-fx-sdk/build/examples"
+	@for src in "$(ROOT_DIR)"/synth-fx-sdk/pack/*.cpp; do \
+		base=$$(basename "$$src" .cpp); \
+		python3 "$(ROOT_DIR)/synth-fx-sdk/ptsfx_builder.py" "$$src" -I "$(ROOT_DIR)/synth-fx-sdk/pack" -o "$(ROOT_DIR)/synth-fx-sdk/build/System/SynthFX/$$base.ptsfx" --toolchain "$(TOOLCHAIN)" || exit 1; \
+	done
+	@for src in "$(ROOT_DIR)"/synth-fx-sdk/examples/*.c; do \
+		base=$$(basename "$$src" .c); \
+		python3 "$(ROOT_DIR)/synth-fx-sdk/ptsfx_builder.py" "$$src" -o "$(ROOT_DIR)/synth-fx-sdk/build/examples/$$base.ptsfx" --toolchain "$(TOOLCHAIN)" || exit 1; \
+	done
+
+# Master FX: the pack, for /System/MasterFX on the card, and the SDK's examples (built, not shipped).
+# Each pack entry is file:source:define; pack.cpp builds one effect per -DFX_*.
+PTMFX_PACK := Freeverb:pack.cpp:FX_FREEVERB Plate:pack.cpp:FX_PLATE Spring:pack.cpp:FX_SPRING \
+	Shimmer:pack.cpp:FX_SHIMMER Gated:pack.cpp:FX_GATED Reverse:pack.cpp:FX_REVERSE \
+	Tape:pack.cpp:FX_TAPE BBD:pack.cpp:FX_BBD Glue:glue.cpp: Compressor:compressor.cpp:
+ptmfx:
+	@mkdir -p "$(ROOT_DIR)/master-fx-sdk/build/System/MasterFX" "$(ROOT_DIR)/master-fx-sdk/build/examples"
+	@for fx in $(PTMFX_PACK); do \
+		name=$${fx%%:*}; rest=$${fx#*:}; src=$${rest%%:*}; def=$${rest#*:}; \
+		python3 "$(ROOT_DIR)/master-fx-sdk/ptmfx_builder.py" "$(ROOT_DIR)/master-fx-sdk/pack/$$src" -I "$(ROOT_DIR)/master-fx-sdk/pack" $${def:+-D $$def} -o "$(ROOT_DIR)/master-fx-sdk/build/System/MasterFX/$$name.ptmfx" --toolchain "$(TOOLCHAIN)" || exit 1; \
+	done
+	@for src in "$(ROOT_DIR)/master-fx-sdk"/examples/*.c; do \
+		base=$$(basename "$$src" .c); \
+		python3 "$(ROOT_DIR)/master-fx-sdk/ptmfx_builder.py" "$$src" -o "$(ROOT_DIR)/master-fx-sdk/build/examples/$$base.ptmfx" --toolchain "$(TOOLCHAIN)" || exit 1; \
+	done
+
 clean:
 	$(MAKE) -C "$(SYNTH_DIR)" clean PLATFORM=IMX PRODUCT=TrackerPlus
 	$(MAKE) -C "$(CORE_DIR)" clean PLATFORM=MK66 PRODUCT=ORIGINAL
@@ -123,7 +151,7 @@ clean:
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=PLUS
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=MINI
 	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" clean
-	rm -rf "$(OUT_DIR)" "$(ROOT_DIR)/editor-fx-sdk/build"
+	rm -rf "$(OUT_DIR)" "$(ROOT_DIR)/editor-fx-sdk/build" "$(ROOT_DIR)/synth-fx-sdk/build" "$(ROOT_DIR)/master-fx-sdk/build"
 
 version:
 	@echo "Edition      : $(EDITION_NAME) (Build $(BUILD_TAG))"
