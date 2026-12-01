@@ -2828,6 +2828,21 @@ void cInstrumentEditor::lightUpPadBoard()
                 {
                     padsBacklight.setBackLayer(0, mtConfig.values.padsLightBack, padIdx);
                 }
+
+                if (mtConfig.general.padIndicator != 0)
+                {
+                    uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+                    uint8_t dimLevel =
+                      mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+                    for (int padIdx = 0; padIdx < 48; padIdx++)
+                    {
+                        if (mtPadBoard.getNoteFromPad(padIdx) % 12 == rootClass)
+                        {
+                            padsBacklight.setBackLayer(1, dimLevel, padIdx);
+                        }
+                    }
+                }
             }
         }
         return;
@@ -2896,6 +2911,23 @@ void cInstrumentEditor::lightUpPadBoard()
              pad++)
         {
             padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, pad);
+        }
+    }
+
+    if (!isBeatSlice &&
+        mtConfig.general.padIndicator != 0 &&
+        mtProject.values.lastUsedInstrument < kSampleInstrumentsCount)
+    {
+        uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+        uint8_t dimLevel =
+          mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+        for (int pad = 0; pad < 48; pad++)
+        {
+            if (mtPadBoard.getNoteFromPad(pad) % 12 == rootClass)
+            {
+                padsBacklight.setBackLayer(1, dimLevel, pad);
+            }
         }
     }
 }

@@ -1146,6 +1146,7 @@ struct strMtConfig
         uint8_t recThreshold;
         uint8_t noteDisplayMode;
         uint8_t confirmFileDelete;
+        uint8_t padIndicator;
     } general;
 
     struct strInterfaceState
