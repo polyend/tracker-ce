@@ -11,7 +11,9 @@
 #include "Platform.h"
 #include "TrackerImpl.h"
 #include "core/interface.h"
+#include "scales.h"
 #include "util_math.h"
+#include <algorithm>
 #include <cmath>
 
 extern cPatternEditor patternEditor;
@@ -32,10 +34,20 @@ void changeMixerOnMidiCC(uint8_t cc_idx, uint8_t cc_value);
 
 elapsedMillis timerMidiDelay = 0;
 
+static const uint8_t kMidiSnapDrop = 128;
+static uint8_t midiSnapTable[128];
+static uint32_t midiSnapStamp = 0xFFFFFFFFu;
+static uint8_t midiSnapActiveNotes[128];
+
 void midiInit(UartMidi* uartMidi, UsbMidi* usbMidi)
 {
     ::uartMidi = uartMidi;
     ::usbMidi = usbMidi;
+
+    for (uint8_t note = 0; note < 128; note++)
+    {
+        midiSnapActiveNotes[note] = kMidiSnapDrop;
+    }
     // jack
 
     UartMidi::MidiReceiveActions uartMidiReceiveActions;
@@ -89,6 +101,113 @@ uint8_t isIncomingChannelDesired(uint8_t chan)
     return (mtConfig.midi.notesInChannel == chan || mtConfig.midi.notesInChannel == 0);
 }
 
+static inline bool midiSnapExcludedInstrument(uint8_t instrument)
+{
+#if defined(FEATURE_SYNTH)
+    if (isSynthInstrument(instrument))
+    {
+        const auto& synthTypes =
+          TrackerImpl::getInstance()->getSynth().getSynthTypes();
+        const int synthType = std::clamp<int>(
+          mtProject.values.synthPart[instrumentIdxToSynthIdx(instrument)].synthType,
+          0,
+          std::max<int>(0, static_cast<int>(synthTypes.size()) - 1));
+
+        if (!synthTypes.empty() &&
+            synthTypes.at(synthType) == polysynth::InstrumentTypeId::kDrumSynth)
+        {
+            return true;
+        }
+    }
+#endif
+    return instrument < kSampleInstrumentsCount &&
+           mtProject.instrument[instrument].playMode == playModeBeatSlice;
+}
+
+static inline uint32_t midiSnapCurrentStamp()
+{
+    const uint32_t excluded =
+      midiSnapExcludedInstrument(mtProject.values.lastUsedInstrument) ? 1u : 0u;
+
+    return (uint32_t)mtConfig.midi.snapToScale |
+           ((uint32_t)mtProject.values.padBoardScale << 2) |
+           ((uint32_t)(mtProject.values.padBoardRootNote % 12) << 14) |
+           (excluded << 18);
+}
+
+static void midiSnapRecompute()
+{
+    const uint32_t stamp = midiSnapCurrentStamp();
+
+    if (stamp & (1u << 18))
+    {
+        for (uint8_t note = 0; note < 128; note++)
+        {
+            midiSnapTable[note] = note;
+        }
+    }
+    else
+    {
+        const uint8_t mode = mtConfig.midi.snapToScale;
+        const uint8_t root = mtProject.values.padBoardRootNote;
+        const uint8_t scale = mtProject.values.padBoardScale;
+
+        for (uint8_t note = 0; note < 128; note++)
+        {
+            if (isInScale(note, root, scale))
+            {
+                midiSnapTable[note] = note;
+                continue;
+            }
+
+            if (mode == 2)
+            {
+                midiSnapTable[note] = kMidiSnapDrop;
+                continue;
+            }
+
+            uint8_t target = kMidiSnapDrop;
+            for (uint8_t dist = 1; dist <= 11 && target == kMidiSnapDrop; dist++)
+            {
+                if (note + dist <= 127 && isInScale((uint8_t)(note + dist), root, scale))
+                {
+                    target = (uint8_t)(note + dist);
+                }
+                else if (note >= dist && isInScale((uint8_t)(note - dist), root, scale))
+                {
+                    target = (uint8_t)(note - dist);
+                }
+            }
+            midiSnapTable[note] = target;
+        }
+    }
+
+    midiSnapStamp = stamp;
+}
+
+static inline bool midiSnapPitch(uint8_t& pitch)
+{
+    if (mtConfig.midi.snapToScale == 0)
+    {
+        return true;
+    }
+
+    const uint32_t stamp = midiSnapCurrentStamp();
+    if (stamp != midiSnapStamp)
+    {
+        midiSnapRecompute();
+    }
+
+    const uint8_t target = midiSnapTable[pitch];
+    if (target >= kMidiSnapDrop)
+    {
+        return false;
+    }
+
+    pitch = target;
+    return true;
+}
+
 void handleJackNoteOn(byte channel, byte pitch, byte velocity)
 {
     //	Serial.printf("ON\tch: %d, pitch: %d, velo: %d \r\n", channel, pitch,
@@ -113,12 +232,22 @@ void handleJackNoteOn(byte channel, byte pitch, byte velocity)
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
-                sendSelection();
+                const uint8_t originalPitch = pitch;
 
-                sequencer.handleNoteOn(
-                  Sequencer::GRID_OUTSIDE_PATTERN, pitch, velocity, pitch + 100);
+                if (midiSnapPitch(pitch))
+                {
+                    midiSnapActiveNotes[originalPitch] = pitch;
+                    sendSelection();
 
-                patternEditor.refreshPatternFromOutsideModule();
+                    sequencer.handleNoteOn(
+                      Sequencer::GRID_OUTSIDE_PATTERN, pitch, velocity, pitch + 100);
+
+                    patternEditor.refreshPatternFromOutsideModule();
+                }
+                else
+                {
+                    midiSnapActiveNotes[originalPitch] = kMidiSnapDrop;
+                }
             }
             else if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_SamplePlayback)
             {
@@ -157,12 +286,22 @@ void handleUsbNoteOn(byte channel, byte pitch, byte velocity)
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
-                sendSelection();
+                const uint8_t originalPitch = pitch;
 
-                sequencer.handleNoteOn(
-                  Sequencer::GRID_OUTSIDE_PATTERN, pitch, velocity, pitch + 100);
+                if (midiSnapPitch(pitch))
+                {
+                    midiSnapActiveNotes[originalPitch] = pitch;
+                    sendSelection();
 
-                patternEditor.refreshPatternFromOutsideModule();
+                    sequencer.handleNoteOn(
+                      Sequencer::GRID_OUTSIDE_PATTERN, pitch, velocity, pitch + 100);
+
+                    patternEditor.refreshPatternFromOutsideModule();
+                }
+                else
+                {
+                    midiSnapActiveNotes[originalPitch] = kMidiSnapDrop;
+                }
             }
             else if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_SamplePlayback)
             {
@@ -196,19 +335,25 @@ void handleJackNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
-                sendSelection();
-                sequencer.handleNoteOff(Sequencer::GRID_OUTSIDE_PATTERN, pitch, 0, pitch + 100);
+                const uint8_t snappedPitch = midiSnapActiveNotes[pitch];
 
-                if (isEditMode())
+                if (snappedPitch != kMidiSnapDrop)
                 {
-                    //					if (isMultiSelectionOnOneLine() &&
-                    // sequencer.noMoreRecOpen())
-                    if (sequencer.noMoreRecOpen())
+                    midiSnapActiveNotes[pitch] = kMidiSnapDrop;
+                    sendSelection();
+                    sequencer.handleNoteOff(Sequencer::GRID_OUTSIDE_PATTERN, snappedPitch, 0, snappedPitch + 100);
+
+                    if (isEditMode())
                     {
-                        PTE->moveCursorByStepParallel();
+                        //					if (isMultiSelectionOnOneLine() &&
+                        // sequencer.noMoreRecOpen())
+                        if (sequencer.noMoreRecOpen())
+                        {
+                            PTE->moveCursorByStepParallel();
+                        }
                     }
+                    patternEditor.refreshPatternFromOutsideModule();
                 }
-                patternEditor.refreshPatternFromOutsideModule();
             }
             else if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_SamplePlayback)
             {
@@ -242,17 +387,23 @@ void handleUsbNoteOff(byte channel, byte pitch, [[maybe_unused]] byte velocity)
 
             if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_sequencer)
             {
-                sendSelection();
-                sequencer.handleNoteOff(Sequencer::GRID_OUTSIDE_PATTERN, pitch, 0, pitch + 100);
+                const uint8_t snappedPitch = midiSnapActiveNotes[pitch];
 
-                if (isEditMode())
+                if (snappedPitch != kMidiSnapDrop)
                 {
-                    if (sequencer.noMoreRecOpen())
+                    midiSnapActiveNotes[pitch] = kMidiSnapDrop;
+                    sendSelection();
+                    sequencer.handleNoteOff(Sequencer::GRID_OUTSIDE_PATTERN, snappedPitch, 0, snappedPitch + 100);
+
+                    if (isEditMode())
                     {
-                        PTE->moveCursorByStepParallel();
+                        if (sequencer.noMoreRecOpen())
+                        {
+                            PTE->moveCursorByStepParallel();
+                        }
                     }
+                    patternEditor.refreshPatternFromOutsideModule();
                 }
-                patternEditor.refreshPatternFromOutsideModule();
             }
             else if (sequencer.getMidiInVoiceMode() == sequencer.midiInVoiceMode_SamplePlayback)
             {

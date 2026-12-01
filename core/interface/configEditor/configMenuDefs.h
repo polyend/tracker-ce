@@ -230,6 +230,12 @@ const char* const middleC[4] = {
     "C-6",
 };
 
+const char* const snapToScale[3] = {
+    "Off",
+    "Snap",
+    "Filter",
+};
+
 const char* const notesChannel[17] = {
     "ALL", "CH1",  "CH2",  "CH3",  "CH4",  "CH5",  "CH6",  "CH7",  "CH8",
     "CH9", "CH10", "CH11", "CH12", "CH13", "CH14", "CH15", "CH16",
@@ -288,6 +294,7 @@ constexpr const char padsPrevDesc[] = "padsPrev";
 constexpr const char firmUpdDesc[] = "firmUpd";
 constexpr const char slaveClockCompDesc[] = "slaveClockComp";
 constexpr const char supportedCcInDesc[] = "supportedCcIn";
+constexpr const char snapToScaleDesc[] = "snapToScale";
 constexpr const char programChangeInDesc[] = "programChangeIn";
 
 #ifdef TRACKER_MINI
