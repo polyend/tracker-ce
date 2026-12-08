@@ -104,6 +104,8 @@ void setPadBoardValues()
                            mtProject.values.padBoardNoteOffset,
                            mtProject.values.padBoardRootNote);
     newFileManager.setProjectStructChanged();
+
+    configEditor.lightPadPreview();
 }
 
 void setAntialiasingEnable()

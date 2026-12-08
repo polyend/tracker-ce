@@ -675,6 +675,11 @@ void cSamplePlayback::noteOffHandle(uint8_t channel, uint8_t note, uint8_t veloc
 
 void cSamplePlayback::lightUpPadBoard()
 {
+    if (keyboardManager.getState())
+    {
+        return;
+    }
+
     padsBacklight.clearGlobalPads(0, 1, 1);
 
     if (mtProject.values.lastUsedInstrument >= kSampleInstrumentsCount)
@@ -692,6 +697,21 @@ void cSamplePlayback::lightUpPadBoard()
              pad++)
         {
             padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, pad);
+        }
+    }
+
+    if (!isBeatSlice && mtConfig.general.padIndicator != 0)
+    {
+        uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+        uint8_t dimLevel =
+          mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+        for (int pad = 0; pad < 48; pad++)
+        {
+            if (mtPadBoard.getNoteFromPad(pad) % 12 == rootClass)
+            {
+                padsBacklight.setBackLayer(1, dimLevel, pad);
+            }
         }
     }
 }

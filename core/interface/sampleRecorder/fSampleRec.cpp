@@ -148,6 +148,13 @@ void cSampleRecorder::update()
         showSelectionWindowFullMemory();
     }
 
+    if (padLightPasses > 0 && padLightTimer > 250)
+    {
+        padLightTimer = 0;
+        lightUpPadBoard();
+        padLightPasses--;
+    }
+
     avoidPopOnStart.tryUnblockSound();
 
     if (refreshSpectrum)
@@ -302,6 +309,7 @@ void cSampleRecorder::start(uint32_t options)
     radio = platform->getRadio();
     fileSystem = platform->getFileSystem();
     isSwitchingFromMenu = false;
+    padLightPasses = 0;
 
     if (sequencer.isPlay())
     {
@@ -331,6 +339,10 @@ void cSampleRecorder::start(uint32_t options)
     {
         saveOrSaveloadFlag = cSampleRecorder::saveTypeNormal;
         setCurrentScreenType(cSampleRecorder::screenTypeConfig);
+    }
+    else if (options == interfaceButtonSampleRec)
+    {
+        lightUpPadBoard();
     }
 
     engine.blockAllNoteOn();
@@ -420,6 +432,8 @@ void cSampleRecorder::start(uint32_t options)
 
         mtProject.values.lastUsedInstrument = recorderMidiLastUsedInstrumentIndex;
     }
+
+    lightUpPadBoard();
 
     // This can leave the recorder for another module. It has to come last, so that stop()
     // puts back the instrument replaced above before that module starts.
@@ -563,6 +577,72 @@ void cSampleRecorder::handleStartupWithPopupAndMenu()
     showMonitorList();
     showSourceList();
     showDefaultScreen();
+    lightUpPadBoard();
+}
+
+void cSampleRecorder::lightUpPadBoard()
+{
+    if (keyboardManager.getState())
+    {
+        return;
+    }
+
+    padsBacklight.clearGlobalPads(0, 1, 1);
+
+    bool isBeatSlice =
+      mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
+      mtProject.instrument[mtProject.values.lastUsedInstrument].playMode == playModeBeatSlice;
+
+#if defined(FEATURE_SYNTH) && !defined(TRACKER_MINI)
+    bool isDrumSynth = false;
+
+    if (isSynthInstrument(mtProject.values.lastUsedInstrument))
+    {
+        const auto& synthTypes =
+          TrackerImpl::getInstance()->getSynth().getSynthTypes();
+        int synthIdx =
+          instrumentIdxToSynthIdx(mtProject.values.lastUsedInstrument);
+        int synthType = std::clamp<int>(
+          mtProject.values.synthPart[synthIdx].synthType,
+          0,
+          std::max<int>(0, static_cast<int>(synthTypes.size()) - 1));
+
+        isDrumSynth =
+          !synthTypes.empty() &&
+          synthTypes.at(synthType) == polysynth::InstrumentTypeId::kDrumSynth;
+    }
+#endif
+
+    bool showRootIndicator =
+      currentScreen == screenTypeConfig && !isBeatSlice && mtConfig.general.padIndicator != 0;
+
+#if defined(FEATURE_SYNTH) && !defined(TRACKER_MINI)
+    if (showRootIndicator && isDrumSynth)
+    {
+        showRootIndicator = false;
+    }
+#endif
+
+    if (showRootIndicator)
+    {
+        uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+        uint8_t dimLevel =
+          mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+        for (int pad = 0; pad < 48; pad++)
+        {
+            if (mtPadBoard.getScaleNoteFromPad(pad) % 12 == rootClass)
+            {
+                padsBacklight.setBackLayer(1, dimLevel, pad);
+            }
+        }
+
+        if (padLightPasses == 0)
+        {
+            padLightPasses = 4;
+            padLightTimer = 0;
+        }
+    }
 }
 
 void cSampleRecorder::refreshGain()
@@ -1355,6 +1435,7 @@ static void functActionButton7()
         }
 
         SR->keyboardManager.deactivateKeyboard();
+        SR->lightUpPadBoard();
         return;
     }
 
@@ -1773,6 +1854,7 @@ static void functActionGoBack()
     {
         SR->setCurrentScreenType(cSampleRecorder::screenTypeRecord);
         SR->keyboardManager.deactivateKeyboard();
+        SR->lightUpPadBoard();
         SR->showDefaultScreen();
         SR->setDefaultScreenFunct();
     }
@@ -1846,6 +1928,7 @@ static void functActionConfirmSave()
     {
         SR->selectionWindowSaveFlag = 1;
         SR->keyboardManager.deactivateKeyboard();
+        SR->lightUpPadBoard();
         SR->showSelectionWindowSave();
     }
     else
@@ -1861,6 +1944,7 @@ static void functActionConfirmSave()
             SR->ip->blockAllInputs();
         }
         SR->keyboardManager.deactivateKeyboard();
+        SR->lightUpPadBoard();
     }
 }
 
@@ -1904,6 +1988,7 @@ static void functActionConfirmSaveLoad()
         {
             SR->selectionWindowSaveFlag = 1;
             SR->keyboardManager.deactivateKeyboard();
+            SR->lightUpPadBoard();
             SR->showSelectionWindowSave();
             return;
         }
@@ -1922,6 +2007,7 @@ static void functActionConfirmSaveLoad()
                 SR->ip->blockAllInputs();
             }
             SR->keyboardManager.deactivateKeyboard();
+            SR->lightUpPadBoard();
         }
         // SR->firstFreeInstrumentSlotFound++;
     }
