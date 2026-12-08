@@ -196,6 +196,8 @@ class cSampleImporter : public ModuleBase
     void stopPlaying(uint8_t pad, uint8_t state, int16_t velo);
     void stopPlayingAll();
     void playFromPads(uint8_t pad, uint8_t state, int16_t velo);
+    void lightUpPadBoard();
+    void applyFocusContext();
 
     uint8_t playMode;
 
@@ -257,6 +259,8 @@ class cSampleImporter : public ModuleBase
 
     elapsedMillis playProgresValueTim;
     elapsedMillis refreshPlayProgressValue;
+    elapsedMillis importLightTimer;
+    uint8_t importLightPasses = 0;
 
     void refreshGuiAfterDelay();
     elapsedMillis guiRefreshDelay;
