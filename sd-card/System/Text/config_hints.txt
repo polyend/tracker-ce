@@ -121,5 +121,18 @@ next pattern boundary,
 or switches immediately
 when stopped.
 
+[snapToScale]
+Snaps incoming MIDI
+notes (USB and MIDI In
+jack) to the project
+scale.
+Snap: out-of-scale
+notes play the nearest
+in-scale note, so two
+notes can land on the
+same one.
+Filter: out-of-scale
+notes are ignored.
+
 [confirmFileDelete]
 Controls confirmation prompts in the File Manager: Confirm all (Copy, Move, Delete), Confirm delete (Delete only), or Never ask (skip confirmations; collisions and protected folders still guarded).
