@@ -847,6 +847,11 @@ void cGlobalFileBrowser::start(uint32_t options)
     {
         notifyHighlightChanged();
     }
+
+    if (config.onOpen)
+    {
+        config.onOpen();
+    }
 }
 
 void cGlobalFileBrowser::stop()

@@ -285,6 +285,7 @@ constexpr const char noteDisplayModeDesc[] = "noteDisplayMode";
 constexpr const char confirmFileDeleteDesc[] = "confirmFileDelete";
 constexpr const char usbAudioDesc[] = "usbAudio";
 constexpr const char padsPrevDesc[] = "padsPrev";
+constexpr const char padIndicatorDesc[] = "padIndicator";
 constexpr const char firmUpdDesc[] = "firmUpd";
 constexpr const char slaveClockCompDesc[] = "slaveClockComp";
 constexpr const char supportedCcInDesc[] = "supportedCcIn";

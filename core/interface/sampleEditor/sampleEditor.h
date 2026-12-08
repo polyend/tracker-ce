@@ -209,6 +209,7 @@ class cSampleEditor : public ModuleBase
     void setCommonFunctions();
     void setMainScreenFunctions();
     void setParamsScreenFunctions();
+    void lightUpPadBoard();
     void setTextParamKeyboardFunctions();
     void showTextParamKeyboard();
     void openModularParamTextKeyboard(int paramIdx);

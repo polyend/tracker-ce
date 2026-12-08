@@ -280,6 +280,58 @@ static void functSynthLoad()
     cfg.returnModule = IE;
     cfg.returnModuleOptions = 0;
 
+    cfg.onOpen = []()
+    {
+        padsBacklight.clearGlobalPads(0, 1, 1);
+
+#ifdef FEATURE_SYNTH
+        bool isDrumSynth = false;
+
+        if (isSynthInstrument(mtProject.values.lastUsedInstrument))
+        {
+            const auto& synthTypes =
+              TrackerImpl::getInstance()->getSynth().getSynthTypes();
+            int synthIdx =
+              instrumentIdxToSynthIdx(mtProject.values.lastUsedInstrument);
+            int synthType = std::clamp<int>(
+              mtProject.values.synthPart[synthIdx].synthType,
+              0,
+              std::max<int>(0, static_cast<int>(synthTypes.size()) - 1));
+
+            isDrumSynth =
+              !synthTypes.empty() &&
+              synthTypes.at(synthType) == polysynth::InstrumentTypeId::kDrumSynth;
+        }
+
+        if (isDrumSynth)
+        {
+            for (int pad = 0; pad < 48; pad++)
+            {
+                padsBacklight.setBackLayer(
+                  IE->isSynthPercSectionBegin(mtPadBoard.getDrumSynthNoteFromPad(pad)) ? 1 : 0,
+                  mtConfig.values.padsLightBack,
+                  pad);
+            }
+            return;
+        }
+#endif
+
+        if (mtConfig.general.padIndicator != 0)
+        {
+            uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+            uint8_t dimLevel =
+              mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+            for (int pad = 0; pad < 48; pad++)
+            {
+                if (mtPadBoard.getNoteFromPad(pad) % 12 == rootClass)
+                {
+                    padsBacklight.setBackLayer(1, dimLevel, pad);
+                }
+            }
+        }
+    };
+
     auto loadedPreviewPath = std::make_shared<std::string>();
     auto patchModified = std::make_shared<bool>(false);
 

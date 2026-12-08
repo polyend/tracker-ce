@@ -289,6 +289,7 @@ class cSampleRecorder : public ModuleBase
 #endif
     };
     void setCurrentScreenType(screenType screenType);
+    void lightUpPadBoard();
     void refreshOutputSource();
     strFrameData frameData;
 
@@ -315,6 +316,8 @@ class cSampleRecorder : public ModuleBase
 
     uint8_t selectedPlace = 0;
     uint8_t currentScreen = 0;
+    elapsedMillis padLightTimer;
+    uint8_t padLightPasses = 0;
     strRecorderConfig recorderConfig;
     uint32_t spectrumTimerConstrains = 100;
     char freqTextValue[10];

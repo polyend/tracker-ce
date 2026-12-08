@@ -1057,6 +1057,7 @@ void cSampleRecorder::setCurrentScreenType(screenType screenType)
 {
     currentScreen = screenType;
     refreshOutputSource();
+    lightUpPadBoard();
 }
 
 void cSampleRecorder::refreshOutputSource()
