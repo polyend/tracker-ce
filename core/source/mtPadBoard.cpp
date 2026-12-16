@@ -208,3 +208,23 @@ uint8_t cMtPadBoard::getNoteFromPad(int8_t pad, [[maybe_unused]] bool isBeatSlic
         return 60;
     return padNotes[padBoard[pad]];
 }
+
+uint8_t cMtPadBoard::getDrumSynthNoteFromPad(int8_t pad)
+{
+    if (pad < 0)
+        pad = 0;
+    if (pad > 47)
+        pad = 47;
+
+    return FIRST_DRUM_SYNTH_NOTE + padBoard[pad];
+}
+
+uint8_t cMtPadBoard::getScaleNoteFromPad(int8_t pad)
+{
+    if (pad < 0)
+        pad = 0;
+    if (pad > 47)
+        pad = 47;
+
+    return padNotes[padBoard[pad]];
+}

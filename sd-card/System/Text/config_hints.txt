@@ -80,6 +80,9 @@ Selects USB bus speed (High-Speed 480 Mbps or Full-Speed 12 Mbps). Use High-Spee
 [padsPrev]
 On the Pattern editor screen, the grid pads can highlight the note in the active line. Choose between highlighting only the active track's notes, or the entire pattern's active line. 
 
+[padIndicator]
+In the pattern editor REC mode, the instrument editors, the sample playback view, the song view and the master/mixer view, all pads that map to the project's root note (one per octave) are highlighted with a dim light. Beat slice and drum synth instruments are excluded.
+
 [firmUpd]
 Before updating save
 your current project

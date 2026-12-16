@@ -6,8 +6,10 @@
 #include "padToBeatNoteConverter.h"
 #include "patternEditor/patternEditor.h" // todo zrobic cos z tym
 #include "performanceMode/performanceMode.h"
+#include "instrumentEditor/instrumentEditor.h"
 
 #include "Platform.h"
+#include "TrackerImpl.h"
 #include "mtPadBoard.h"
 #include "mtPadsBacklight.h"
 #include "mtStructs.h"
@@ -219,6 +221,11 @@ void cSongEditor::setDefaultScreenFunct()
 
 void cSongEditor::lightUpPadBoard()
 {
+    if (keyboardManager.getState())
+    {
+        return;
+    }
+
     padsBacklight.clearGlobalPads(0, 1, 1);
 
     bool isBeatSlice =
@@ -234,6 +241,66 @@ void cSongEditor::lightUpPadBoard()
             padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, pad);
         }
     }
+
+#if defined(FEATURE_SYNTH) && !defined(TRACKER_MINI)
+    bool isDrumSynth = false;
+
+    if (isSynthInstrument(mtProject.values.lastUsedInstrument))
+    {
+        const auto& synthTypes =
+          TrackerImpl::getInstance()->getSynth().getSynthTypes();
+        const int synthIdx =
+          instrumentIdxToSynthIdx(mtProject.values.lastUsedInstrument);
+        const int synthType = std::clamp<int>(
+          mtProject.values.synthPart[synthIdx].synthType,
+          0,
+          std::max<int>(0, static_cast<int>(synthTypes.size()) - 1));
+
+        isDrumSynth =
+          !synthTypes.empty() &&
+          synthTypes.at(synthType) == polysynth::InstrumentTypeId::kDrumSynth;
+    }
+#endif
+
+    bool showRootIndicator = !isBeatSlice && mtConfig.general.padIndicator != 0;
+
+#if defined(FEATURE_SYNTH) && !defined(TRACKER_MINI)
+    if (showRootIndicator && isDrumSynth)
+    {
+        showRootIndicator = false;
+    }
+#endif
+
+    if (showRootIndicator)
+    {
+        uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+        uint8_t dimLevel =
+          mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+        for (int pad = 0; pad < 48; pad++)
+        {
+            if (mtPadBoard.getNoteFromPad(pad) % 12 == rootClass)
+            {
+                padsBacklight.setBackLayer(1, dimLevel, pad);
+            }
+        }
+    }
+
+#if defined(FEATURE_SYNTH) && !defined(TRACKER_MINI)
+    if (isDrumSynth)
+    {
+        for (uint8_t pad = 0; pad < 48; pad++)
+        {
+            padsBacklight.setBackLayer(
+              instrumentEditor.isSynthPercSectionBegin(
+                mtPadBoard.getDrumSynthNoteFromPad(pad))
+                ? 1
+                : 0,
+              mtConfig.values.padsLightBack,
+              pad);
+        }
+    }
+#endif
 }
 
 //==============================================================================================================

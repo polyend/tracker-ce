@@ -2037,6 +2037,11 @@ static void functEncoder(int16_t value)
 
 void cProjectEditor::lightUpPadBoard()
 {
+    if (keyboardManager.getState())
+    {
+        return;
+    }
+
     padsBacklight.clearGlobalPads(0, 1, 1);
 }
 

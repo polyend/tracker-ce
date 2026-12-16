@@ -96,6 +96,8 @@ class cConfigEditor : public ModuleBase
 
     void setConfigScreenFunct();
 
+    void lightPadPreview();
+
     void activateLabelsBorder();
     void refreshListsColors();
 
@@ -190,6 +192,8 @@ class cConfigEditor : public ModuleBase
     const char* padListNames[2] = { (char*)"On", (char*)"Off" };
 
     elapsedMillis infoDataRefresh;
+    uint8_t padPreviewFlag = 0;
+    elapsedMillis padPreviewTimer = 0;
 #ifdef TRACKER_MINI
     char batteryText[30];
     char batteryText2[30];

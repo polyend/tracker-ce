@@ -104,6 +104,12 @@ void cConfigEditor::update()
         showBatteryInfo();
         showDiagnosticInfo();
     }
+
+    if (padPreviewFlag && padPreviewTimer > 2000)
+    {
+        padPreviewFlag = 0;
+        padsBacklight.clearGlobalPads(0, 1, 1);
+    }
 }
 extern cMenuGroup menuMetro;
 void cConfigEditor::start(uint32_t options)
@@ -183,6 +189,26 @@ void cConfigEditor::stop()
 
     exitOnButtonRelease = 0;
     moduleRefresh = 0;
+}
+
+void cConfigEditor::lightPadPreview()
+{
+    padPreviewFlag = 1;
+    padPreviewTimer = 0;
+
+    padsBacklight.clearGlobalPads(0, 1, 1);
+
+    uint8_t rootClass = mtProject.values.padBoardRootNote % 12;
+    uint8_t dimLevel =
+      mtConfig.values.padsLightBackDim < 2 ? 2 : mtConfig.values.padsLightBackDim;
+
+    for (int pad = 0; pad < 48; pad++)
+    {
+        if (mtPadBoard.getScaleNoteFromPad(pad) % 12 == rootClass)
+        {
+            padsBacklight.setBackLayer(1, dimLevel, pad);
+        }
+    }
 }
 
 void cConfigEditor::setConfigScreenFunct()

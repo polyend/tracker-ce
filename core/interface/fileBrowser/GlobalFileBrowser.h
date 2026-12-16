@@ -32,6 +32,7 @@ struct GlobalFileBrowserConfig
     uint32_t returnModuleOptions = 0;
     std::function<void(const std::string& fullPath)> onConfirm;
     std::function<void()> onCancel;
+    std::function<void()> onOpen;
 
     std::string contextKey = "";
     bool rememberLastPath = true;
