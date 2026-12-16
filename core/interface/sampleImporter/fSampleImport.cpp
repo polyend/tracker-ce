@@ -10,11 +10,15 @@
 #include "projectEditor/projectEditor.h"
 
 #include "Platform.h"
+#include "TrackerImpl.h"
 #include "mtConfig.h"
 #include "mtPadBoard.h"
 #include "mtPadsBacklight.h"
 #include "util_string.h"
 
+#include "instrumentEditor/instrumentEditor.h"
+
+#include <algorithm>
 #include <cr_section_macros.h>
 
 extern uint8_t externalRamScratchBuff[];
@@ -130,6 +134,24 @@ void cSampleImporter::update()
 {
     uint8_t managerStatus = newFileManager.getStatus();
 
+    if (managerStatus == fmImportingSamplesToWorkspace ||
+        managerStatus == fmCopyingInstrumentsInWorkspace ||
+        managerStatus == fmDeleteingInstruments)
+    {
+        if (importLightTimer > 250)
+        {
+            importLightTimer = 0;
+            lightUpPadBoard();
+        }
+    }
+
+    if (importLightPasses > 0 && importLightTimer > 250)
+    {
+        importLightTimer = 0;
+        importLightPasses--;
+        lightUpPadBoard();
+    }
+
     if (managerStatus == fmDrawingSampleWaveformEnd)
     {
         refreshSpectrum = 1;
@@ -163,6 +185,11 @@ void cSampleImporter::update()
         listInstrumentSlots();
         refreshInstrumentsList();
 
+        applyFocusContext();
+
+        importLightPasses = 4;
+        importLightTimer = 0;
+
         handleMemoryBar();
 
         showDefaultScreen();
@@ -177,6 +204,11 @@ void cSampleImporter::update()
     {
         listInstrumentSlots();
         refreshInstrumentsList();
+
+        applyFocusContext();
+
+        importLightPasses = 4;
+        importLightTimer = 0;
 
         selectionActive[listInstruments] = 0;
 
@@ -195,6 +227,12 @@ void cSampleImporter::update()
         {
             listInstrumentSlots();
             refreshInstrumentsList();
+
+            applyFocusContext();
+
+            importLightPasses = 4;
+            importLightTimer = 0;
+
             handleMemoryBar();
 
             refreshActionButtons();
@@ -342,6 +380,8 @@ void cSampleImporter::start(uint32_t options)
 {
     moduleRefresh = 1;
 
+    importLightPasses = 0;
+
     if (mtProject.values.lastUsedInstrument >= kSampleInstrumentsCount)
     {
         // mtProject.values.lastUsedInstrument = 0;
@@ -350,6 +390,7 @@ void cSampleImporter::start(uint32_t options)
     else
     {
         selectedSlot = mtProject.values.lastUsedInstrument;
+        selectedPlace = 1;
     }
 
     // focus na wybranym insturmencie
@@ -402,6 +443,8 @@ void cSampleImporter::start(uint32_t options)
     updateSelection();
     resetInstrSel();
     setSelect();
+
+    applyFocusContext();
 }
 
 void cSampleImporter::stop()
@@ -410,6 +453,12 @@ void cSampleImporter::stop()
     mtPopups.hideInfoPopup();
 
     stopPlayingAll();
+
+    sequencer.stopManualNotes();
+
+    newFileManager.stopPrevievSamplefromSD();
+
+    sequencer.setMidiInVoiceMode(Sequencer::midiInVoiceMode_default);
 
     explorerNames = nullptr;
     fileSelectionTab = nullptr;
@@ -1289,6 +1338,9 @@ static void functLeft()
 
     SI->playFromPads(INTERFACE_BUTTON_PREVIEW, buttonRelease, -1);
 
+    const uint8_t placeBefore =
+      SI->selectedPlace == 2 ? SI->selectedPlaceBeforePreviewVolume : SI->selectedPlace;
+
     if (SI->selectedPlace == 1)
     {
         SI->selectedPlace = 0;
@@ -1308,6 +1360,17 @@ static void functLeft()
     else if (SI->selectedPlace == 2)
     {
         SI->selectedPlace = 1;
+    }
+
+    const uint8_t placeAfter =
+      SI->selectedPlace == 2 ? SI->selectedPlaceBeforePreviewVolume : SI->selectedPlace;
+
+    if (placeBefore != placeAfter)
+    {
+        SI->stopPlayingAll();
+        sequencer.stopManualNotes();
+
+        SI->applyFocusContext();
     }
 
     SI->refreshActionButtons();
@@ -1339,6 +1402,14 @@ static void functRight()
     {
         SI->selectedPlace = 2;
         SI->selectedPlaceBeforePreviewVolume = 1;
+    }
+
+    if (SI->selectedPlace == 1)
+    {
+        SI->stopPlayingAll();
+        sequencer.stopManualNotes();
+
+        SI->applyFocusContext();
     }
 
     SI->refreshActionButtons();
@@ -1484,6 +1555,8 @@ uint8_t cSampleImporter::changeInstrumentSelection(int16_t value)
     }
 
     mtProject.values.lastUsedInstrument = selectedSlot;
+
+    lightUpPadBoard();
 
     display.setControlValue(instrumentListControl, selectedSlot);
     display.refreshControl(instrumentListControl);
@@ -1856,20 +1929,13 @@ void cSampleImporter::playSampleFromBank(uint8_t pad, uint8_t state, int16_t vel
     if (!mtProject.instrument[selectedSlot].isActive)
         return;
 
-    //	if(sequencer.getSeqState() != Sequencer::SEQ_STATE_STOP)
-    //	{
-    //		showStopPatternPopup();
-    //		setStopPatternFunction();
-    //		stopPatternAction = enStopPatternAction::previewBank;
-    //		return;
-    //	}
-    //
-    //	stopPlaying();
-
     mtProject.values.lastUsedInstrument = SI->selectedSlot;
     playMode = playModeSampleBank;
 
-    uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad);
+    const bool isBeatSlice =
+      pad != INTERFACE_BUTTON_PREVIEW &&
+      mtProject.instrument[selectedSlot].playMode == playModeBeatSlice;
+    uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
 
     if (SI->buttons->isButtonPressed(commonPreviewButton))
     {
@@ -1889,12 +1955,12 @@ void cSampleImporter::stopPlaying(uint8_t pad, uint8_t state, int16_t velo)
     }
     else if (playMode == playModeSampleBank)
     {
-        //		mtPadBoard.stopInstrument(pad);
-        uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad);
+        const bool isBeatSlice =
+          pad != INTERFACE_BUTTON_PREVIEW &&
+          mtProject.instrument[selectedSlot].playMode == playModeBeatSlice;
+        uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
         sequencer.handleNoteOff(Sequencer::GRID_OUTSIDE_PATTERN, noteFromPad, 0, pad);
     }
-
-    //	playMode = playModeStop;
 }
 
 void cSampleImporter::stopPlayingAll()
@@ -1908,6 +1974,53 @@ void cSampleImporter::stopPlayingAll()
     {
         sequencer.stopManualNotes();
     }
+}
+
+void cSampleImporter::lightUpPadBoard()
+{
+    if (keyboardManager.getState())
+    {
+        return;
+    }
+
+    padsBacklight.clearGlobalPads(0, 1, 1);
+
+    const uint8_t place =
+      selectedPlace == 2 ? selectedPlaceBeforePreviewVolume : selectedPlace;
+
+    if (place != 1)
+    {
+        return;
+    }
+
+    const strInstrument& instrument = mtProject.instrument[selectedSlot];
+
+    const bool isBeatSlice = instrument.playMode == playModeBeatSlice;
+
+    if (isBeatSlice)
+    {
+        for (uint8_t pad = 0; pad < instrument.sliceNumber; pad++)
+        {
+            padsBacklight.setBackLayer(1, mtConfig.values.padsLightBack, pad);
+        }
+    }
+}
+
+void cSampleImporter::applyFocusContext()
+{
+    const uint8_t place =
+      selectedPlace == 2 ? selectedPlaceBeforePreviewVolume : selectedPlace;
+
+    sequencer.setMidiInVoiceMode(
+      place == 0 ? Sequencer::midiInVoiceMode_ignore
+                 : Sequencer::midiInVoiceMode_sequencer);
+
+    if (place == 1)
+    {
+        mtProject.values.lastUsedInstrument = selectedSlot;
+    }
+
+    lightUpPadBoard();
 }
 
 static void functPreviewFile(uint8_t state)
@@ -1928,7 +2041,12 @@ void cSampleImporter::playFromPads(uint8_t pad, uint8_t state, int16_t velo)
 
         switch (placeToSelectPreviewSource)
         {
-            case 0: SI->playSelectedSdFile(0, MAX_16BIT); break;
+            case 0:
+                if (pad == INTERFACE_BUTTON_PREVIEW)
+                {
+                    SI->playSelectedSdFile(0, MAX_16BIT);
+                }
+                break;
             case 1: SI->playSampleFromBank(pad, state, velo); break;
         }
     }
@@ -2464,17 +2582,24 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
     if (SI->keyboardManager.getState())
     {
         SI->keyboardManager.onPadChange(pad, state);
+        return;
+    }
+
+    if (state == buttonPress)
+    {
+        SI->lightUpPadBoard();
+        padsBacklight.setFrontLayer(1, mtConfig.values.padsLightFront, pad);
+    }
+    else if (state == buttonRelease)
+    {
+        padsBacklight.setFrontLayer(0, 0, pad);
     }
     else
     {
-        // xxx playback wylaczony na zlecenie Piotrka - 1.1.17
-        //		if((state == 1) || (state == 0))
-        //		{
-        //			SI->playFromPads(pad,state,velo);
-        //			if(state) padsBacklight.setFrontLayer(1,mtConfig.values.padsLightFront, pad);
-        //			else padsBacklight.setFrontLayer(0,0,pad);
-        //		}
+        return;
     }
+
+    SI->playFromPads(pad, state, velo);
 }
 
 static void functStopPatternYes()
