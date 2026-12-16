@@ -14,6 +14,11 @@
 	* **Reordered `Config → USB → Audio` List (Tracker+ & Tracker Mini)**: If you previously saved a 28-channel USB Audio mode on v1.1.x, re-select your preferred mode once after updating.
 	* **Developer USB Debug Logging (`-DUSB_DEBUG_LOG`)**: Added opt-in `make mini-usb-debug` / `make plus-usb-debug` targets that log USB enumeration, control transfers, hardware port registers, and audio/MIDI stats to `/usb_debug.log` (see [`docs/developer_guide.md`](docs/developer_guide.md)).
 
+20. **Reorder Samples in Sample Loader (All 3 Devices)**
+	* Pressing **`[Rec]`** on the Sample Loader screen toggles an **Arrange** set of actions: **`Move up`** and **`Move down`** move the highlighted instrument (or `[Shift]`-selected block of instruments) one slot up or down the list. The sample in the target slot swaps into the slot that was freed.
+	* Moves are queued: the list shows the new order straight away (moved slots are marked with `*`) and nothing is changed until you press **`Apply`**, which performs all of them in one operation. **`Cancel`** discards the queued moves. Leaving the Sample Loader also discards them.
+	* **`Apply`** asks whether to update patterns: **`Update`** rewrites every pattern step, including undo history, so it keeps playing the same sample after the move. **`Skip`** keeps the slot numbers in patterns, so they play whatever sample now occupies those slots. **`Cancel`** returns to arranging with the queued moves intact.
+
 ### Changed & Fixed
 
 * **Fixed Static Bursts During SD Sample Preview (All 3 Devices)**: Fixed an issue where previewing samples from the SD card (especially when adjusting `Start` on the Sample Loader crop/import screen with high-bitrate or 24-bit WAV files) could briefly play a burst of static noise before the audio recovered. [Bug Report](https://backstage.polyend.com/t/sample-import-preview-distortion/6100).
